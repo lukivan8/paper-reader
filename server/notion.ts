@@ -145,8 +145,18 @@ export type Digest = {
   follow_up?: string;
 };
 
-/** Notion writes inline formulas as $`x`$. */
-const notionMath = (text: string) => text.replace(/(?<![\\$])\$(?!\$)([^$\n`]+)\$(?!\$)/g, (_, formula) => `$\`${formula}\`$`);
+/** Notion writes inline formulas as $`x`$ and displayed ones with $$ on lines of their own. */
+const notionMath = (text: string) =>
+  text
+    .split(/(\$\$[\s\S]+?\$\$)/)
+    .map((part, i) =>
+      i % 2 === 1
+        ? `\n$$\n${part.slice(2, -2).trim()}\n$$\n`
+        : part.replace(/(?<![\\$])\$([^$\n`]+)\$/g, (_, formula) => `$\`${formula}\`$`),
+    )
+    .join('')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 
 /** The conversation itself, as Notion Markdown. */
 export function conversation(history: Pick<MessageRow, 'role' | 'text'>[], words: { next: string; explain: string; drawing: string }, readNext: string) {

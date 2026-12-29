@@ -197,7 +197,7 @@ ${said}
 ${next}`;
 }
 
-const SAVE_PROMPT = () => `I am filing this conversation in my notes. Sum it up; do not explain anything further and do not use any tools. Reply with only this JSON object${languageName() ? `, its texts in ${languageName()}` : ''}:
+const SAVE_PROMPT = () => `I am filing this conversation in my notes. Sum it up; do not explain anything further and do not use any tools. Write plain text: no Markdown, and formulas in words. Reply with only this JSON object${languageName() ? `, its texts in ${languageName()}` : ''}:
 {
   "concept": "<a 3-6 word name for what this conversation is about>",
   "prior_knowledge": "<what I said I already know, or empty>",
