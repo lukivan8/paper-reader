@@ -10,9 +10,11 @@ You are done when `npm run doctor` exits 0, their answers are saved, the papers 
 
 ### 1. Install, without asking anything
 
+If your commands run in a sandbox, run everything here outside it: cloning, npm, the server and every `curl` to `localhost` need the network. No answer from `localhost` usually means the sandbox, not a broken server or a taken port.
+
 1. Clone into a folder that will stay (not a temp folder). macOS or Linux, Node.js 22.18+. If Node is missing or old, use the version manager they already have, and ask before installing one.
 2. `npm ci && npm run build`
-3. Start it so that it keeps running after your session ends. A background task of your own usually dies with you, so detach it, outside your sandbox if you have one:
+3. Start it so that it keeps running after your session ends. A background task of your own usually dies with you, so detach it:
 
    ```sh
    mkdir -p data && (nohup npm start > data/server.log 2>&1 < /dev/null &)
