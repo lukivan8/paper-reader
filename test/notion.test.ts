@@ -116,5 +116,5 @@ test('a conversation reads well in Notion', () => {
     { role: 'assistant', text: 'Here $x^2$ costs \\$5.\n\n[[visual:0]]\n\n$$y$$' },
     { role: 'user', text: '[[next]]' },
   ] as any;
-  assert.equal(conversation(said, words, '[[next]]'), '> **Explain.**\n\nHere $`x^2`$ costs \\$5.\n\n*(drawing)*\n\n$$\ny\n$$\n\n> **Next?**');
+  assert.equal(conversation(said, words, '[[next]]'), '> **Explain.**\n\nHere $x^2$ costs \\$5.\n\n*(drawing)*\n\n$$\ny\n$$\n\n> **Next?**');
 });

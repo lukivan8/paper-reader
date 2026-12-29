@@ -145,16 +145,10 @@ export type Digest = {
   follow_up?: string;
 };
 
-/** Notion writes inline formulas as $`x`$ and displayed ones with $$ on lines of their own. */
+/** Notion reads $x$ as it is, but wants $$ on lines of their own. */
 const notionMath = (text: string) =>
   text
-    .split(/(\$\$[\s\S]+?\$\$)/)
-    .map((part, i) =>
-      i % 2 === 1
-        ? `\n$$\n${part.slice(2, -2).trim()}\n$$\n`
-        : part.replace(/(?<![\\$])\$([^$\n`]+)\$/g, (_, formula) => `$\`${formula}\`$`),
-    )
-    .join('')
+    .replace(/\$\$([\s\S]+?)\$\$/g, (_, formula) => `\n$$\n${formula.trim()}\n$$\n`)
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
