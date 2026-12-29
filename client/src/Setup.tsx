@@ -1,6 +1,7 @@
 import { ArrowRight, Check, LoaderCircle, RotateCw } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, type AgentCheck, type Setup as SetupState } from './api';
+import { api, type AgentCheck, type Setup as SetupState } from './api';
+import { guess, LANGUAGES, ownName, setLanguage, t } from './i18n';
 
 type Check = 'busy' | 'ok' | 'off' | 'failed';
 
@@ -12,7 +13,7 @@ export function Setup({ first, onDone }: { first: boolean; onDone: () => void })
   const [check, setCheck] = useState<AgentCheck | null>(null);
   const [profile, setProfile] = useState<string | null>(null);
   const [notion, setNotion] = useState<Check>('off');
-  const [notionError, setNotionError] = useState('');
+  const [language, setChosen] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const latest = useRef(0);
@@ -30,12 +31,18 @@ export function Setup({ first, onDone }: { first: boolean; onDone: () => void })
       if (choice) await api.updateSetup(choice);
       result = await api.checkAgent();
     } catch {
-      result = { ok: false, error: 'The Paper Reader server did not answer.', models: [], model: null };
+      result = { ok: false, error: t('The Paper Reader server did not answer.'), models: [], model: null };
     }
     if (turn !== latest.current) return; // a newer choice is being checked
     setCheck(result);
     setAnswers(result.ok ? 'ok' : 'failed');
   }, []);
+
+  const chooseLanguage = (code: string, save = true) => {
+    setLanguage(code);
+    setChosen(code);
+    if (save) void api.updateSetup({ language: code }).catch(() => setSaveFailed(true));
+  };
 
   useEffect(() => {
     api
@@ -44,7 +51,10 @@ export function Setup({ first, onDone }: { first: boolean; onDone: () => void })
         setAgents(s.agents);
         setAgent(s.agent);
         setProfile(s.profile);
-        setNotion(s.notion ? 'ok' : 'off');
+        const back = new URLSearchParams(location.search).get('notion');
+        setNotion(s.notion ? 'ok' : s.notionConnected || back === 'failed' ? 'failed' : 'off');
+        if (back) history.replaceState(null, '', '/setup');
+        chooseLanguage(s.language ?? guess(), !s.language);
         if (s.agents.length) void tryAgent();
         else setAnswers('failed');
       })
@@ -54,20 +64,18 @@ export function Setup({ first, onDone }: { first: boolean; onDone: () => void })
       });
   }, [tryAgent]);
 
-  const name = agents.find((a) => a.id === agent)?.name ?? 'Your agent';
+  const name = agents.find((a) => a.id === agent)?.name ?? t('Your agent');
 
   const connectNotion = async () => {
     setNotion('busy');
     try {
-      await api.createNotion();
-      setNotion('ok');
-    } catch (err) {
+      // The browser leaves for Notion and comes back here, so keep what was typed.
+      await api.updateSetup({ profile: profile ?? undefined });
+      const { url } = await api.connectNotion();
+      if (url) location.href = url;
+      else setNotion('ok');
+    } catch {
       setNotion('failed');
-      setNotionError(
-        err instanceof ApiError && err.code === 'no-connector'
-          ? 'Your Claude account has no Notion connector yet. Add it at claude.ai under Settings → Connectors, then try again.'
-          : 'The databases could not be confirmed. Check Notion for “Papers” and “Lookups” before trying again, so you do not get duplicates.',
-      );
     }
   };
 
@@ -85,16 +93,33 @@ export function Setup({ first, onDone }: { first: boolean; onDone: () => void })
 
   return (
     <main className="mx-auto min-h-dvh max-w-xl px-5 pt-[calc(2.5rem+env(safe-area-inset-top,0px))] pb-12">
-      <h1 className="m-0 font-serif text-3xl font-semibold">{first ? 'Paper Reader' : 'Setup'}</h1>
+      <h1 className="m-0 font-serif text-3xl font-semibold">{first ? 'Paper Reader' : t('Setup')}</h1>
       {first && (
         <p className="mt-2 mb-0 leading-relaxed text-muted">
-          Read arXiv papers and select anything you don’t follow to get it explained in place.
+          {t('Read arXiv papers and select anything you don’t follow to get it explained in place.')}
         </p>
       )}
 
-      <Section title="Who explains" state={answers}>
+      <Section title={t('Language')}>
+        <label htmlFor="language">{t('Explanations come in this language. Papers stay in English.')}</label>
+        <select
+          id="language"
+          value={language ?? ''}
+          disabled={language === null}
+          onChange={(e) => chooseLanguage(e.target.value)}
+          className="mt-3 block h-11 w-full rounded-full border border-line bg-raised px-4 text-base text-ink"
+        >
+          {[...new Set([...LANGUAGES, ...(language ? [language] : [])])].map((code) => (
+            <option key={code} value={code}>
+              {ownName(code)}
+            </option>
+          ))}
+        </select>
+      </Section>
+
+      <Section title={t('Who explains')} state={answers}>
         {agents.length > 1 && (
-          <div className="mb-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Agent">
+          <div className="mb-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t('Agent')}>
             {agents.map((a) => (
               <button
                 key={a.id}
@@ -110,26 +135,29 @@ export function Setup({ first, onDone }: { first: boolean; onDone: () => void })
             ))}
           </div>
         )}
-        {answers === 'busy' && agent && <p className="m-0">Checking that {name} answers…</p>}
-        {answers === 'ok' && <p className="m-0">{name} answers, using the account it is already signed in to.</p>}
+        {answers === 'busy' && agent && <p className="m-0">{t('Checking that {name} answers…', name)}</p>}
+        {answers === 'ok' && <p className="m-0">{t('{name} answers, using the account it is already signed in to.', name)}</p>}
         {answers === 'failed' && agents.length === 0 && (
           <p className="m-0">
-            No agent found on the computer running Paper Reader. Install Claude Code, Codex, Gemini CLI, OpenCode or
-            another agent that speaks ACP, sign in to it, then restart Paper Reader.
+            {t('No agent found on the computer running Paper Reader. Install Claude Code, Codex, Antigravity, OpenCode or another agent that speaks ACP, sign in to it, then restart Paper Reader.')}
           </p>
         )}
         {answers === 'failed' && agents.length > 0 && (
           <>
             <p className="m-0">
-              {name} did not answer. Open it in a terminal on the computer running Paper Reader and make sure it is signed
-              in{check?.models.length ? ', or pick another model' : ''}.
+              {t(
+                check?.models.length
+                  ? '{name} did not answer. Open it in a terminal on the computer running Paper Reader and make sure it is signed in, or pick another model.'
+                  : '{name} did not answer. Open it in a terminal on the computer running Paper Reader and make sure it is signed in.',
+                name,
+              )}
             </p>
             {check?.error && <p className="mt-2 mb-0 text-sm break-words text-red-500">{check.error}</p>}
           </>
         )}
         {!!check?.models.length && (
           <label className="mt-3 flex items-center gap-3">
-            Model
+            {t('Model')}
             <select
               value={check.model ?? ''}
               disabled={answers === 'busy'}
@@ -146,14 +174,14 @@ export function Setup({ first, onDone }: { first: boolean; onDone: () => void })
         )}
         {answers === 'failed' && agents.length > 0 && (
           <Action onClick={() => void tryAgent()}>
-            <RotateCw size={16} /> Check again
+            <RotateCw size={16} /> {t('Check again')}
           </Action>
         )}
       </Section>
 
-      <Section title="About you">
+      <Section title={t('About you')}>
         <label htmlFor="profile">
-          Optional. What do you already know well? Explanations will compare new ideas to it.
+          {t('Optional. What do you already know well? Explanations will compare new ideas to it.')}
         </label>
         <textarea
           id="profile"
@@ -162,48 +190,41 @@ export function Setup({ first, onDone }: { first: boolean; onDone: () => void })
           disabled={profile === null}
           onChange={(e) => setProfile(e.target.value)}
           maxLength={2000}
-          placeholder="Backend developer, comfortable with databases and basic statistics. New to machine learning."
+          placeholder={t('Backend developer, comfortable with databases and basic statistics. New to machine learning.')}
           className="mt-3 block w-full rounded-2xl bg-line/40 px-4 py-3 text-base leading-relaxed text-ink placeholder:text-muted/70"
         />
       </Section>
 
-      {agent === 'claude' && (
       <Section title="Notion" state={notion}>
         {notion === 'ok' ? (
           <>
-            <p className="m-0">Answers can be saved to your Notion with the cloud button.</p>
-            <Action
-              onClick={() => {
-                void api.updateSetup({ notion: null }).then(async () => setNotion((await api.setup()).notion ? 'ok' : 'off'));
-              }}
-            >
-              Stop using Notion
+            <p className="m-0">{t('Conversations can be saved to your Notion with the cloud button.')}</p>
+            <Action onClick={() => void api.updateSetup({ notion: null }).then(() => setNotion('off'), () => setSaveFailed(true))}>
+              {t('Stop using Notion')}
             </Action>
           </>
         ) : (
           <>
             <p className="m-0">
-              Optional. Keep explanations in Notion: this creates two private databases, Papers and Lookups, through the
-              Notion connector of your Claude account.
+              {t('Optional. Keep conversations in Notion. Notion asks for your permission, then two private databases appear there: Papers and Lookups.')}
             </p>
-            {notion === 'failed' && <p className="mt-2 mb-0 text-red-500">{notionError}</p>}
-            <Action onClick={connectNotion} disabled={notion === 'busy' || answers !== 'ok'}>
+            {notion === 'failed' && <p className="mt-2 mb-0 text-red-500">{t('Notion did not connect. Try again.')}</p>}
+            <Action onClick={connectNotion} disabled={notion === 'busy'}>
               {notion === 'busy' && <LoaderCircle size={16} className="animate-spin" />}
-              {notion === 'busy' ? 'Creating databases…' : 'Create databases'}
+              {notion === 'busy' ? t('Connecting…') : t('Connect Notion')}
             </Action>
           </>
         )}
       </Section>
-      )}
 
-      {saveFailed && <p className="mt-6 mb-0 text-sm text-red-500">Your answers were not saved. Try again.</p>}
+      {saveFailed && <p className="mt-6 mb-0 text-sm text-red-500">{t('Your answers were not saved. Try again.')}</p>}
       <button
         type="button"
         onClick={finish}
         disabled={leaving || notion === 'busy'}
         className="mt-8 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink font-semibold text-surface disabled:opacity-40"
       >
-        {first ? 'Start reading' : 'Save'} <ArrowRight size={18} />
+        {first ? t('Start reading') : t('Save')} <ArrowRight size={18} />
       </button>
     </main>
   );
@@ -214,8 +235,8 @@ function Section({ title, state, children }: { title: string; state?: Check; chi
     <section className="mt-8">
       <h2 className="m-0 mb-1.5 flex items-center gap-2 text-base font-semibold">
         {title}
-        {state === 'busy' && <LoaderCircle size={16} className="animate-spin text-muted" aria-label="Checking" />}
-        {state === 'ok' && <Check size={18} className="text-drill" aria-label="Connected" />}
+        {state === 'busy' && <LoaderCircle size={16} className="animate-spin text-muted" aria-label={t('Checking')} />}
+        {state === 'ok' && <Check size={18} className="text-drill" aria-label={t('Connected')} />}
       </h2>
       <div className="text-[0.95rem] leading-relaxed text-muted">{children}</div>
     </section>

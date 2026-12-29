@@ -2,17 +2,52 @@
 // the reader's own agent, with the sign-in it already has, answers the questions.
 import * as acp from '@agentclientprotocol/sdk';
 import { type ChildProcess, spawn } from 'node:child_process';
-import { accessSync, constants } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { accessSync, constants, mkdirSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { addLoginShellPath } from './path.ts';
 
 await addLoginShellPath();
 
-export type AgentInfo = { id: string; name: string; bin: string; command: string[] };
+export type AgentInfo = {
+  id: string;
+  name: string;
+  bin: string;
+  command: string[];
+  /** For agents whose quietest-sounding mode does something other than answer. */
+  mode?: string;
+  /** Thinking level, where the default makes the reader wait too long. */
+  effort?: string;
+  /** Files the agent reads from the empty folder it runs in. */
+  files?: Record<string, string>;
+};
+
+// Antigravity ends the whole answer when a command is refused, so it runs as an
+// agent of its own that has no commands or files at all, only the web.
+const ANTIGRAVITY_AGENT = `---
+name: paper-reader
+description: Explains passages of research papers for the Paper Reader app.
+tools:
+  - search_web
+  - read_url_content
+excludeDefaultComponents: true
+subagent: false
+mainAgent: true
+---
+You explain passages of research papers. The rules and everything you need are in the messages.
+`;
 
 // `bin` is what tells us the agent is installed; `command` starts it in ACP mode.
 const KNOWN: AgentInfo[] = [
+  {
+    id: 'antigravity',
+    name: 'Antigravity',
+    bin: 'agy',
+    command: ['agy', 'acp', '--agent', 'paper-reader'],
+    mode: 'default',
+    effort: 'low', // 19 s for an explanation with a drawing, against 85 s on its default
+    files: { '.agents/agents/paper-reader.md': ANTIGRAVITY_AGENT },
+  },
   { id: 'codex', name: 'Codex', bin: 'codex', command: ['npx', '-y', '@agentclientprotocol/codex-acp@2.18.0'] },
   { id: 'gemini', name: 'Gemini CLI', bin: 'gemini', command: ['gemini', '--acp'] },
   { id: 'opencode', name: 'OpenCode', bin: 'opencode', command: ['opencode', 'acp'] },
@@ -100,6 +135,10 @@ process.on('exit', () => running.forEach((child) => signalTree(child, 'SIGTERM')
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => process.exit(0));
 
 async function start(info: AgentInfo, cwd: string): Promise<Live> {
+  for (const [file, text] of Object.entries(info.files ?? {})) {
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), text);
+  }
   const child = spawn(info.command[0], info.command.slice(1), {
     cwd,
     stdio: ['pipe', 'pipe', 'inherit'],
@@ -203,7 +242,8 @@ async function openSession(l: Live, cwd: string, model: string | null) {
 
   const mode = choice('mode');
   const offered = mode ? mode.values.map((v) => v.value) : (s.modes?.availableModes.map((m) => m.id) ?? []);
-  const quiet = QUIET_MODES.find((id) => offered.includes(id));
+  const known = KNOWN.find((a) => a.id === l.id);
+  const quiet = [known?.mode, ...QUIET_MODES].find((id) => id && offered.includes(id));
   if (quiet) await (mode ? choose(mode.id, quiet) : agent.request(acp.methods.agent.session.setMode, { sessionId, modeId: quiet }));
 
   const option = choice('model');
@@ -211,6 +251,9 @@ async function openSession(l: Live, cwd: string, model: string | null) {
   const models: Model[] = option
     ? option.values.map((v) => ({ id: v.value, name: v.name }))
     : (older?.availableModels.map((m) => ({ id: m.modelId, name: m.name })) ?? []);
+  const effort = choice('thought_level');
+  const level = process.env.AGENT_EFFORT || known?.effort;
+  if (level && effort?.values.some((v) => v.value === level)) await choose(effort.id, level);
   let current = option?.current ?? older?.currentModelId ?? null;
   if (model && model !== current && models.some((m) => m.id === model)) {
     await (option ? choose(option.id, model) : agent.request('session/set_model', { sessionId, modelId: model }));

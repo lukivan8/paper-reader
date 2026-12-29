@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ago, api, ApiError, ARXIV_RE, paperDate, type PaperSummary, type Status } from './api';
+import { t } from './i18n';
 import { IconButton } from './Sheet';
 
 /** Something to open on an empty shelf; all three are CC BY and have good HTML versions. */
@@ -44,10 +45,10 @@ function Meta({ paper, showStatus, place }: { paper: PaperSummary; showStatus?: 
   return (
     <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
       {(showStatus || paper.status === 'done') && (
-        <StatusIcon size={14} className={STATUS_TONE[paper.status]} aria-label={paper.status} />
+        <StatusIcon size={14} className={STATUS_TONE[paper.status]} aria-label={t(paper.status)} />
       )}
       {place !== undefined && (
-        <span className="flex items-center gap-0.5 tabular-nums" aria-label={`Number ${place} on the reading list`}>
+        <span className="flex items-center gap-0.5 tabular-nums" aria-label={`${t('Number on the reading list')}: ${place}`}>
           <ListOrdered size={12} />
           {place}
         </span>
@@ -55,12 +56,12 @@ function Meta({ paper, showStatus, place }: { paper: PaperSummary; showStatus?: 
       {date && <span className="font-semibold text-ink">{date.label}</span>}
       <span className="tabular-nums">{paper.id}</span>
       {opened && (
-        <span className="flex items-center gap-1" aria-label={`Opened ${ago(paper.opened_at)} ago`}>
+        <span className="flex items-center gap-1" aria-label={`${t('Last opened')}: ${ago(paper.opened_at)}`}>
           <Clock size={12} />
           {ago(paper.opened_at)}
         </span>
       )}
-      {paper.has_notes > 0 && <NotebookPen size={14} aria-label="Has notes" />}
+      {paper.has_notes > 0 && <NotebookPen size={14} aria-label={t('Has notes')} />}
       {paper.highlights > 0 && (
         <span className="flex items-center gap-1">
           <i className="size-2 rounded-full bg-mark" />
@@ -171,8 +172,8 @@ function ListRow(props: {
         <button
           type="button"
           data-grip
-          aria-label="Drag to reorder"
-          title="Drag to reorder"
+          aria-label={t('Drag to reorder')}
+          title={t('Drag to reorder')}
           className="grid w-12 shrink-0 touch-none place-items-center text-muted"
           {...sortable.attributes}
           {...sortable.listeners}
@@ -207,8 +208,8 @@ function PaperRow(props: {
   );
   useEffect(() => {
     if (!confirming) return;
-    const t = setTimeout(() => setConfirming(false), 4000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setConfirming(false), 4000);
+    return () => clearTimeout(timer);
   }, [confirming]);
 
   const inList = props.place !== undefined;
@@ -221,8 +222,8 @@ function PaperRow(props: {
         {confirming ? (
           <button
             type="button"
-            aria-label="Confirm delete"
-            title="Confirm delete"
+            aria-label={t('Confirm delete')}
+            title={t('Confirm delete')}
             onClick={props.onDelete}
             className="-ml-1.5 grid size-12 place-items-center rounded-full bg-red-500 text-white"
           >
@@ -339,7 +340,7 @@ export function Library(props: { onOpen: (id: string) => void; onSetup: () => vo
             setInput(e.target.value);
             setError(null);
           }}
-          aria-label="arXiv link or ID"
+          aria-label={t('arXiv link or ID')}
           placeholder="arxiv.org/abs/…"
           inputMode="url"
           autoCapitalize="none"
@@ -348,16 +349,16 @@ export function Library(props: { onOpen: (id: string) => void; onSetup: () => vo
           enterKeyHint="go"
           className="h-11 min-w-0 flex-1 text-base placeholder:text-muted/70"
         />
-        {error === 'no-html' && <FileX size={20} className="mr-1 text-red-500" aria-label="This paper has no HTML version" />}
-        {!input && (
-          <IconButton label="Paste" onClick={paste}>
+        {error === 'no-html' && <FileX size={20} className="mr-1 text-red-500" aria-label={t('This paper has no HTML version')} />}
+        {!input && navigator.clipboard && (
+          <IconButton label={t('Paste')} onClick={paste}>
             <ClipboardPaste size={20} />
           </IconButton>
         )}
         <button
           type="submit"
-          aria-label="Add paper"
-          title="Add paper"
+          aria-label={t('Add paper')}
+          title={t('Add paper')}
           disabled={adding || !input.trim()}
           className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-surface disabled:opacity-25"
         >
@@ -369,8 +370,8 @@ export function Library(props: { onOpen: (id: string) => void; onSetup: () => vo
         <div className="flex rounded-full bg-line/50 p-0.5" role="tablist">
           {(
             [
-              ['all', LibraryIcon, 'All papers, latest first'],
-              ['list', ListOrdered, 'Reading list'],
+              ['all', LibraryIcon, t('All papers, latest first')],
+              ['list', ListOrdered, t('Reading list')],
             ] as const
           ).map(([value, Icon, label]) => (
             <button
@@ -388,7 +389,7 @@ export function Library(props: { onOpen: (id: string) => void; onSetup: () => vo
             </button>
           ))}
         </div>
-        <IconButton label="Setup" onClick={props.onSetup} className="absolute right-0">
+        <IconButton label={t('Setup')} onClick={props.onSetup} className="absolute right-0">
           <Settings size={20} />
         </IconButton>
       </div>
@@ -433,7 +434,7 @@ export function Library(props: { onOpen: (id: string) => void; onSetup: () => vo
           ))}
           {papers?.length === 0 && (
             <li className="px-2 pt-8">
-              <p className="m-0 mb-3 text-center text-sm text-muted">Paste an arXiv link above, or start with one of these</p>
+              <p className="m-0 mb-3 text-center text-sm text-muted">{t('Paste an arXiv link above, or start with one of these')}</p>
               <ul className="m-0 grid list-none gap-2 p-0">
                 {STARTERS.map(([id, title]) => (
                   <li key={id}>

@@ -29,7 +29,7 @@ if (nodeOk && installed) {
     ok: found,
     required: true,
     detail: agents.map((a) => a.id).join(', ') || 'none found on PATH',
-    fix: 'Install an agent (claude, codex, gemini, opencode, …) or set AGENT_COMMAND in .env',
+    fix: 'Install an agent (claude, codex, agy, opencode, …) or set AGENT_COMMAND in .env',
   });
   if (found) {
     const id = currentAgent();
@@ -54,7 +54,8 @@ if (nodeOk && installed) {
   if (running) {
     checks.push({ name: 'setup-finished', ok: setup.onboarded, required: false, detail: String(setup.onboarded), fix: `Open ${url} or PUT /api/setup` });
     checks.push({ name: 'reader-profile', ok: Boolean(setup.profile), required: false, detail: setup.profile ? 'set' : 'empty', fix: 'Ask what the reader already knows, then PUT /api/setup' });
-    checks.push({ name: 'notion', ok: setup.notion, required: false, detail: setup.notion ? 'connected' : 'off', fix: 'Optional, Claude only: POST /api/setup/notion' });
+    checks.push({ name: 'notion', ok: setup.notion, required: false, detail: setup.notion ? 'connected' : 'off', fix: 'Optional: POST /api/setup/notion returns the page where the reader allows access' });
+    checks.push({ name: 'language', ok: Boolean(setup.language), required: false, detail: setup.language ?? 'not chosen', fix: 'PUT /api/setup {"language":"<code>"}' });
   }
 }
 

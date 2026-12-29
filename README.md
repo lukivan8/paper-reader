@@ -11,15 +11,23 @@ Read arXiv papers and have any passage explained in place, by the coding agent y
 - **Explains what you select.** A plain definition, a comparison to something you know, an example and a near-miss, often with a drawing. The agent has the whole paper, so the answer fits this paper and not the term in general.
 - **Keeps the conversation at the passage.** Ask follow-ups, come back later, or ask what to read next and add it with one tap.
 - **Built for reading.** Highlights, notes, an ordered reading list, focus mode, text size, dark mode. Made for a tablet, works on a phone and a computer.
+- **Saves to Notion.** One tap files the whole conversation next to its paper, with a short summary. Works with any agent.
+- **In your language.** Explanations and drawings come in the language you choose; the papers stay in English. The app itself speaks English and Russian.
+- **Browser or app.** Open it in a browser, or install it (it is a PWA) on a computer, tablet or phone, at home over Wi-Fi or through a private network.
 - **Yours.** Runs on your computer and keeps your library in one local file.
 
 ## Set it up with your agent
 
-Give Claude Code, Codex or another coding agent this message:
+Give Claude Code, Codex, Antigravity or another coding agent this message:
 
 > Set up https://github.com/lukivan8/paper-reader for me. Follow AGENTS.md.
 
-It installs the app, connects itself as the one who explains, asks you a couple of questions, and gives you a link.
+It does the rest:
+
+1. installs and starts the app, and connects itself as the one who explains;
+2. asks what you know, what you want to read about and whether English papers suit you;
+3. connects Notion if you want it: you press Allow once, it checks the rest;
+4. suggests a few papers for you and puts the ones you choose in your library.
 
 ## Set it up yourself
 
@@ -33,7 +41,7 @@ npm run build
 npm start
 ```
 
-Open http://localhost:8377. The first screen checks your agent and asks what you already know, so explanations can build on it. If something does not work, `npm run doctor` says what is missing.
+Open http://localhost:8377. The first screen checks your agent, asks for your language and what you already know, and can connect Notion. If something does not work, `npm run doctor` says what is missing.
 
 ## How to use it
 
@@ -42,7 +50,8 @@ Open http://localhost:8377. The first screen checks your agent and asks what you
 3. **Go further.** Type a follow-up, or tap the compass for what to read next. **+** beside a paper adds it to your library.
 4. **Highlight** with the marker. Yellow is a highlight, green has a conversation; tap either to open it.
 5. **Take notes** with the notebook button. The questions there are starters; your own go in `data/note-questions.md`, one per line. The check marks the paper finished.
-6. **Order your reading.** In the library, swipe a paper left to put it on the reading list, or right to delete it. In the list, drag to reorder and swipe left when done.
+6. **Save to Notion** with the cloud button in a conversation. Tap it again later to open the page.
+7. **Order your reading.** In the library, swipe a paper left to put it on the reading list, or right to delete it. In the list, drag to reorder and swipe left when done.
 
 The gear in the library opens setup again.
 
@@ -52,22 +61,31 @@ The gear in the library opens setup again.
 | --- | --- | --- |
 | Claude Code | Claude Agent SDK | Tested |
 | Codex | [ACP](https://agentclientprotocol.com) | Tested |
+| Antigravity CLI (`agy`), with Gemini and its other models | ACP | Tested |
 | Gemini CLI, OpenCode, GitHub Copilot CLI, Cursor CLI, Goose, Qwen Code, Kimi CLI | ACP | Should work, not tested yet |
 | Any other ACP agent | `AGENT_COMMAND` in `.env` | Depends on the agent |
 
 Paper Reader uses the sign-in the agent already has, so questions count toward that account's usage. Each new passage sends the text of the paper. If you try one of the untested agents, please [say how it went](https://github.com/lukivan8/paper-reader/issues).
 
-With Claude you can also save explanations to Notion, through the Notion connector of your Claude account. Setup creates the two databases it needs. Creating them is new and has not been tested yet.
+## Notion
 
-## On your phone or tablet
+Setup has a **Connect Notion** button. Notion asks for your permission, then the app creates two private databases: Papers and Lookups. When you save a conversation, your agent writes the summary and the app files it; the agent itself never gets access to your Notion. The sign-in is kept in `data/`. Drawings stay in Paper Reader, and each page links back to them.
 
-Paper Reader has **no login** and listens only on your computer. Do not put it on the open internet: whoever can open it can read your library and use your agent. A private network such as [Tailscale](https://tailscale.com) works well:
+## In a browser, as an app, on other devices
+
+On the computer where it runs, open http://localhost:8377 in any browser. In Chrome or Edge, the install icon in the address bar makes it an app with its own window.
+
+For other devices, remember that Paper Reader has **no login**: whoever can open it can read your library and use your agent. It listens only on your computer until you change that. Never put it on the open internet.
+
+**Home Wi-Fi.** Put `HOST=0.0.0.0` in `.env` and restart. The terminal prints an address such as `http://192.168.1.5:8377`. Everyone on that Wi-Fi can open it, so do this only on a network you trust. On an iPhone or iPad, open it in Safari and choose Share → Add to Home Screen. Android gives you a shortcut; installing there needs `https`, as below.
+
+**Anywhere.** A private network such as [Tailscale](https://tailscale.com) reaches only your own devices and gives you `https`, so the app installs on Android too and appears in its share menu:
 
 ```sh
 tailscale serve --bg --https=8377 http://127.0.0.1:8377
 ```
 
-Open the address it prints on your device and add it to the home screen.
+The computer has to be on while you read.
 
 ## Good to know
 

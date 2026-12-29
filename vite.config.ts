@@ -6,7 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   root: 'client',
   build: { outDir: '../dist', emptyOutDir: true },
-  server: { proxy: { '/api': 'http://127.0.0.1:8377' } },
+  server: { proxy: { '/api': { target: 'http://127.0.0.1:8377', changeOrigin: false } } },
   plugins: [
     react(),
     tailwindcss(),

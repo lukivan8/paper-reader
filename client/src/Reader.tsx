@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 
 import { anchorToRange, passageText, rangeHit, rangeToAnchor, sectionOf, snapRange } from './anchor';
 import { api, paperDate, type Mark, type Paper } from './api';
 import { Bibliography } from './Bib';
+import { t } from './i18n';
 import { IconButton, Sheet, SheetBody, SheetHeader, SNAPS, sheetHeight, type Snap } from './Sheet';
 import { Notes } from './Notes';
 import { Thread } from './Thread';
@@ -358,7 +359,7 @@ export function Reader(props: { id: string; onBack: () => void }) {
   if (missing) {
     return (
       <div className="grid min-h-dvh place-items-center">
-        <IconButton label="Back to library" onClick={props.onBack}>
+        <IconButton label={t('Back to library')} onClick={props.onBack}>
           <ArrowLeft size={22} />
         </IconButton>
       </div>
@@ -381,6 +382,7 @@ export function Reader(props: { id: string; onBack: () => void }) {
     <>
       <div
         className="paper"
+        lang="en"
         data-mode={mode}
         style={{ paddingBottom: covered, '--paper-size': `${size}rem` } as React.CSSProperties}
         onClick={onPaperClick}
@@ -393,12 +395,12 @@ export function Reader(props: { id: string; onBack: () => void }) {
         className={`pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-center px-3 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] transition-transform duration-300 ${bar ? '' : '-translate-y-[140%]'}`}
       >
         <div className="pointer-events-auto relative flex w-full max-w-3xl items-center gap-1 rounded-full border border-line bg-raised/85 p-1 shadow-sm backdrop-blur-md">
-          <IconButton label="Library" onClick={props.onBack}>
+          <IconButton label={t('Library')} onClick={props.onBack}>
             <ArrowLeft size={22} />
           </IconButton>
           <div className="flex-1 pl-1 text-sm font-semibold text-muted">{paperDate(id)?.label}</div>
           <IconButton
-            label="Text size"
+            label={t('Text size')}
             aria-expanded={sizing}
             className={sizing ? 'bg-line/60 text-ink' : ''}
             onClick={() => setSizing((v) => !v)}
@@ -406,7 +408,7 @@ export function Reader(props: { id: string; onBack: () => void }) {
             <ALargeSmall size={22} />
           </IconButton>
           <IconButton
-            label="Focus mode"
+            label={t('Focus mode')}
             aria-pressed={mode === 'focus'}
             className={mode === 'focus' ? 'bg-ink text-surface' : ''}
             onClick={() => switchMode(mode === 'focus' ? 'research' : 'focus')}
@@ -414,14 +416,14 @@ export function Reader(props: { id: string; onBack: () => void }) {
             <Glasses size={21} />
           </IconButton>
           <IconButton
-            label="Notes"
+            label={t('Notes')}
             tone={finished ? 'ok' : 'plain'}
             onClick={() => (sheet?.view === 'notes' ? closeSheet() : openSheet({ view: 'notes' }, SNAPS[1]))}
           >
             <NotebookPen size={21} />
           </IconButton>
           <IconButton
-            label="Highlights and lookups"
+            label={t('Highlights and lookups')}
             disabled={mode === 'focus'}
             onClick={() => (sheet?.view === 'list' ? closeSheet() : openSheet({ view: 'list' }, SNAPS[1]))}
             className="relative"
@@ -438,7 +440,7 @@ export function Reader(props: { id: string; onBack: () => void }) {
             <AArrowDown size={20} className="shrink-0 text-muted" aria-hidden />
             <input
               type="range"
-              aria-label="Text size"
+              aria-label={t('Text size')}
               min={SIZES[0]}
               max={SIZES[1]}
               step={0.0625}
@@ -467,8 +469,8 @@ export function Reader(props: { id: string; onBack: () => void }) {
       {jumpBack !== null && (
         <button
           type="button"
-          aria-label="Back to where you were"
-          title="Back to where you were"
+          aria-label={t('Back to where you were')}
+          title={t('Back to where you were')}
           onClick={() => {
             window.scrollTo({ top: jumpBack, behavior: 'smooth' });
             setJumpBack(null);
@@ -490,8 +492,8 @@ export function Reader(props: { id: string; onBack: () => void }) {
             <>
               <button
                 type="button"
-                aria-label="Highlight"
-                title="Highlight"
+                aria-label={t('Highlight')}
+                title={t('Highlight')}
                 disabled={working}
                 onClick={highlightSelection}
                 className="grid h-12 w-14 place-items-center rounded-full bg-mark/20 text-yellow-700 active:bg-mark/40 dark:text-mark"
@@ -500,8 +502,8 @@ export function Reader(props: { id: string; onBack: () => void }) {
               </button>
               <button
                 type="button"
-                aria-label="Drill down"
-                title="Drill down"
+                aria-label={t('Drill down')}
+                title={t('Drill down')}
                 disabled={working}
                 onClick={drillSelection}
                 className="grid h-12 w-14 place-items-center rounded-full bg-drill/20 text-green-700 active:bg-drill/40 dark:text-drill"
@@ -513,15 +515,15 @@ export function Reader(props: { id: string; onBack: () => void }) {
             <>
               <button
                 type="button"
-                aria-label="Drill down"
-                title="Drill down"
+                aria-label={t('Drill down')}
+                title={t('Drill down')}
                 disabled={working}
                 onClick={() => drillMark(pill.markId)}
                 className="grid h-12 w-14 place-items-center rounded-full bg-drill/20 text-green-700 active:bg-drill/40 dark:text-drill"
               >
                 {working ? <LoaderCircle size={22} className="animate-spin" /> : <Sparkles size={22} />}
               </button>
-              <IconButton label="Remove highlight" onClick={() => deleteMark(pill.markId)} className="size-12">
+              <IconButton label={t('Remove highlight')} onClick={() => deleteMark(pill.markId)} className="size-12">
                 <Trash2 size={20} />
               </IconButton>
             </>
@@ -537,7 +539,7 @@ export function Reader(props: { id: string; onBack: () => void }) {
           if (activeId !== null) reveal(activeId, s);
         }}
         onClose={closeSheet}
-        label={sheet?.view === 'list' ? 'Highlights and lookups' : sheet?.view === 'notes' ? 'Notes' : 'Lookup'}
+        label={sheet?.view === 'list' ? t('Highlights and lookups') : sheet?.view === 'notes' ? t('Notes') : t('Lookup')}
       >
         {sheet?.view === 'thread' && activeMark && (
           <Thread
@@ -579,7 +581,7 @@ export function Reader(props: { id: string; onBack: () => void }) {
                   {marks.filter((m) => m.kind === 'drill').length}
                 </span>
                 <div className="flex-1" />
-                <IconButton label="Close" onClick={closeSheet}>
+                <IconButton label={t('Close')} onClick={closeSheet}>
                   <X size={22} />
                 </IconButton>
               </div>

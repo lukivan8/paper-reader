@@ -3,20 +3,29 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { readFileSync } from 'node:fs';
-import { activeRun, canSave, checkAgent, createNotionDatabases, currentAgent, installedAgents, READ_NEXT, startAsk, startSave, subscribe, type RunEvent } from './agent.ts';
+import { activeRun, checkAgent, currentAgent, installedAgents, READ_NEXT, startAsk, startSave, subscribe, type RunEvent } from './agent.ts';
 import { fetchPaper, parseArxivId, resolveByTitle } from './arxiv.ts';
 import { existsSync } from 'node:fs';
-import { DATA_DIR, NOTE_QUESTIONS, PORT, ROOT } from './config.ts';
+import { networkInterfaces } from 'node:os';
+import { DATA_DIR, HOST, NOTE_QUESTIONS, PORT, PUBLIC_URL, ROOT } from './config.ts';
 import { db, q } from './db.ts';
-import { profile, saveProfile, settings, updateSettings } from './settings.ts';
+import { disconnectNotion, finishNotion, notionConnected, notionReady, prepareDatabases, startNotion } from './notion.ts';
+import { profile, russian, saveProfile, settings, updateSettings } from './settings.ts';
 
 const app = new Hono();
 const api = new Hono();
 
+function sameHost(origin: string, host: string | undefined) {
+  return URL.canParse(origin) && (new URL(origin).host === host || origin === PUBLIC_URL);
+}
+
 // There is no login, so other websites open in the same browser must not be able
 // to change anything or spend agent usage here.
 api.use('*', async (c, next) => {
-  if (c.req.method !== 'GET' && c.req.header('sec-fetch-site') === 'cross-site') return c.json({ error: 'cross-site' }, 403);
+  // Over plain http on a home network browsers leave sec-fetch-site out, hence origin too.
+  const origin = c.req.header('origin');
+  const foreign = c.req.header('sec-fetch-site') === 'cross-site' || (origin !== undefined && !sameHost(origin, c.req.header('host')));
+  if (c.req.method !== 'GET' && foreign) return c.json({ error: 'cross-site' }, 403);
   await next();
 });
 
@@ -24,11 +33,11 @@ api.use('*', async (c, next) => {
 api.get('/setup', (c) => {
   const s = settings();
   // A library that already holds papers predates setup or has moved past it.
-  return c.json({ onboarded: s.onboarded || q.papers().length > 0, profile: profile(), agent: currentAgent(), agents: installedAgents(), notion: s.notion !== null });
+  return c.json({ onboarded: s.onboarded || q.papers().length > 0, profile: profile(), agent: currentAgent(), agents: installedAgents(), notion: notionReady(), notionConnected: notionConnected(), language: s.language });
 });
 
 api.put('/setup', async (c) => {
-  const b = await c.req.json<{ profile?: string; onboarded?: boolean; agent?: string; model?: string | null; notion?: null | { papers: string; lookups: string } }>();
+  const b = await c.req.json<{ profile?: string; onboarded?: boolean; agent?: string; model?: string | null; language?: string; notion?: null | { papers: string; lookups: string } }>();
   if (typeof b.profile === 'string') saveProfile(b.profile);
   if (typeof b.onboarded === 'boolean') updateSettings({ onboarded: b.onboarded });
   if (b.agent !== undefined) {
@@ -36,7 +45,11 @@ api.put('/setup', async (c) => {
     updateSettings({ agent: b.agent, model: null });
   }
   if (b.model !== undefined) updateSettings({ model: b.model === null ? null : String(b.model).slice(0, 200) });
-  if (b.notion === null) updateSettings({ notion: null });
+  if (b.language !== undefined) {
+    if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(String(b.language))) return c.json({ error: 'bad-language' }, 400);
+    updateSettings({ language: String(b.language) });
+  }
+  if (b.notion === null) disconnectNotion();
   else if (b.notion) {
     const uuid = /^[0-9a-f]{8}-?([0-9a-f]{4}-?){3}[0-9a-f]{12}$/i;
     if (!uuid.test(b.notion.papers) || !uuid.test(b.notion.lookups)) return c.json({ error: 'bad-notion-id' }, 400);
@@ -47,17 +60,28 @@ api.put('/setup', async (c) => {
 
 api.post('/setup/agent', async (c) => c.json(await checkAgent()));
 
-let creating: ReturnType<typeof createNotionDatabases> | null = null;
+// Without a sign-in this answers with the Notion page to open; with one, it makes sure the databases exist.
 api.post('/setup/notion', async (c) => {
-  if (settings().notion) return c.json({ ok: true });
   try {
-    await (creating ??= createNotionDatabases());
+    if (!notionConnected()) return c.json({ url: await startNotion(c.req.header('origin')) });
+    if (!notionReady()) await prepareDatabases();
     return c.json({ ok: true });
   } catch (err: any) {
-    console.error('[notion] setup failed', err);
-    return c.json({ error: err?.message === 'no-connector' ? 'no-connector' : 'create-failed' }, 502);
-  } finally {
-    creating = null;
+    console.error('[notion]', err);
+    if (err?.message !== 'notion-reconnect') return c.json({ error: 'notion-failed' }, 502);
+    disconnectNotion();
+    return c.json({ error: 'notion-reconnect' }, 409);
+  }
+});
+
+// Notion sends the reader back here after they allow (or refuse) access.
+api.get('/setup/notion/callback', async (c) => {
+  try {
+    await finishNotion(c.req.query('state') ?? '', c.req.query('code') ?? '');
+    return c.redirect('/setup?notion=ok');
+  } catch (err) {
+    console.error('[notion] sign-in', err);
+    return c.redirect('/setup?notion=failed');
   }
 });
 
@@ -89,17 +113,18 @@ api.get('/papers/:id', (c) => {
   db.prepare(
     "UPDATE papers SET opened_at = ?, status = CASE WHEN status = 'to read' THEN 'reading' ELSE status END WHERE id = ?",
   ).run(Date.now(), p.id);
-  return c.json({ id: p.id, title: p.title, html: p.html, marks: q.marks(p.id), status: p.status === 'to read' ? 'reading' : p.status, notes: p.notes, questions: noteQuestions(), notion: canSave() });
+  return c.json({ id: p.id, title: p.title, html: p.html, marks: q.marks(p.id), status: p.status === 'to read' ? 'reading' : p.status, notes: p.notes, questions: noteQuestions(), notion: notionReady() });
 });
 
 function noteQuestions(): string[] {
   const file = `${DATA_DIR}/note-questions.md`;
-  if (!existsSync(file)) return NOTE_QUESTIONS;
+  const standard = NOTE_QUESTIONS[russian() ? 'ru' : 'en'];
+  if (!existsSync(file)) return standard;
   const lines = readFileSync(file, 'utf8')
     .split('\n')
     .map((l) => l.replace(/^\s*[-*\d.]+\s*/, '').trim())
     .filter(Boolean);
-  return lines.length ? lines : NOTE_QUESTIONS;
+  return lines.length ? lines : standard;
 }
 
 api.put('/papers/:id/notes', async (c) => {
@@ -271,7 +296,13 @@ app.get('*', (c) => {
   }
 });
 
+function homeAddresses() {
+  const all = Object.values(networkInterfaces()).flatMap((list) => list ?? []);
+  return all.filter((a) => a.family === 'IPv4' && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(a.address)).map((a) => a.address);
+}
+
 process.chdir(ROOT);
-serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (info) => {
-  console.log(`paper-reader on http://127.0.0.1:${info.port}`);
+serve({ fetch: app.fetch, port: PORT, hostname: HOST }, (info) => {
+  console.log(`paper-reader on http://localhost:${info.port}`);
+  if (HOST === '0.0.0.0') for (const a of homeAddresses()) console.log(`on your network: http://${a}:${info.port}`);
 });

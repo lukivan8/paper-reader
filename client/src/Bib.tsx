@@ -2,6 +2,7 @@ import { ArrowUpRight, Check, FileX, LoaderCircle, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from './api';
+import { t } from './i18n';
 
 type Entry = { el: HTMLElement; title: string; arxiv?: string };
 
@@ -56,10 +57,10 @@ function Actions({ entry }: { entry: Entry }) {
   };
 
   const label =
-    state === 'added' ? 'In your library' : state === 'missing' ? 'No readable arXiv version found' : 'Add to library';
+    state === 'added' ? t('In your library') : state === 'missing' ? t('No readable arXiv version found') : t('Add to library');
   return (
     <>
-      <a href={href} target="_blank" rel="noopener noreferrer" aria-label="Open reference" title="Open reference">
+      <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t('Open reference')} title={t('Open reference')}>
         <ArrowUpRight size={16} />
       </a>
       <button type="button" onClick={add} aria-label={label} title={label} data-state={state}>

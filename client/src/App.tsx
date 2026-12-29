@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Library } from './Library';
 import { Reader } from './Reader';
 import { api } from './api';
+import { setLanguage } from './i18n';
 import { Setup } from './Setup';
 
 function shared(): string | undefined {
@@ -17,7 +18,13 @@ export function App() {
   const [ready, setReady] = useState<boolean | null>(null);
 
   useEffect(() => {
-    api.setup().then((s) => setReady(s.onboarded), () => setReady(true));
+    api.setup().then(
+      (s) => {
+        if (s.language) setLanguage(s.language);
+        setReady(s.onboarded);
+      },
+      () => setReady(true),
+    );
   }, []);
 
   useEffect(() => {

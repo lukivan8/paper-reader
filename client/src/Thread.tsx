@@ -6,7 +6,6 @@ import {
   CloudCheck,
   CloudUpload,
   Compass,
-  Database,
   Globe,
   LoaderCircle,
   Plus,
@@ -19,6 +18,7 @@ import {
 import { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Streamdown } from 'streamdown';
 import { api, ARXIV_RE, type Mark, type Message, type Thread as ThreadData, type ToolUse } from './api';
+import { t } from './i18n';
 import { IconButton, SheetBody, SheetFooter, SheetHeader } from './Sheet';
 import { Visual } from './Visual';
 
@@ -53,8 +53,8 @@ function AnswerLink(props: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
         <button
           type="button"
           onClick={add}
-          aria-label={state === 'added' ? 'In your library' : 'Add to library'}
-          title={state === 'added' ? 'In your library' : 'Add to library'}
+          aria-label={state === 'added' ? t('In your library') : t('Add to library')}
+          title={state === 'added' ? t('In your library') : t('Add to library')}
           className={`ml-1.5 inline-grid size-7 place-items-center rounded-full align-middle ${state === 'added' ? 'bg-drill/20 text-drill' : state === 'failed' ? 'bg-red-500/15 text-red-500' : 'bg-line/70 text-ink'}`}
         >
           {state === 'adding' ? (
@@ -106,7 +106,7 @@ function Answer({ text, visuals, streaming }: { text: string; visuals: string[];
   );
 }
 
-const TOOL_ICON: Record<string, typeof Search> = { search: Search, fetch: Globe, notion: Database };
+const TOOL_ICON: Record<string, typeof Search> = { search: Search, fetch: Globe };
 
 function Tools({ tools, live }: { tools: ToolUse[]; live?: boolean }) {
   if (!tools.length) return null;
@@ -136,7 +136,7 @@ export function Thread(props: {
   const [thread, setThread] = useState<ThreadData | null>(null);
   const [live, setLive] = useState<Live | null>(null);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | string>(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draft, setDraft] = useState('');
   const es = useRef<EventSource | null>(null);
@@ -145,9 +145,9 @@ export function Thread(props: {
   onChange.current = props.onChange;
 
   const refresh = useCallback(async () => {
-    const t = await api.thread(mark.id);
-    setThread(t);
-    return t;
+    const next = await api.thread(mark.id);
+    setThread(next);
+    return next;
   }, [mark.id]);
 
   const attach = useCallback(() => {
@@ -174,7 +174,7 @@ export function Thread(props: {
         // idle | done | saved | error: the turn is over
         source.close();
         if (e.type === 'saved') onChange.current({ notion_url: e.url });
-        if (e.type === 'error') setFailed(true);
+        if (e.type === 'error') setFailed(String(e.message));
         setSaving(false);
         void refresh().finally(() => setLive(null));
       }
@@ -187,7 +187,7 @@ export function Thread(props: {
       .then((t) => {
         if (alive && t.running) attach();
       })
-      .catch(() => alive && setFailed(true));
+      .catch(() => alive && setFailed('failed'));
     return () => {
       alive = false;
       es.current?.close();
@@ -216,7 +216,7 @@ export function Thread(props: {
       attach();
     } catch {
       setLive(null);
-      setFailed(true);
+      setFailed('failed');
       void refresh();
     }
   };
@@ -230,7 +230,7 @@ export function Thread(props: {
       attach();
     } catch {
       setSaving(false);
-      setFailed(true);
+      setFailed('failed');
     }
   };
 
@@ -252,20 +252,20 @@ export function Thread(props: {
           {fresh ? <div className="flex-1" /> : quote}
           {hasAnswer && (props.canSave || mark.notion_url) &&
             (saving ? (
-              <IconButton label="Saving to Notion" disabled>
+              <IconButton label={t('Saving to Notion')} disabled>
                 <LoaderCircle size={20} className="animate-spin" />
               </IconButton>
             ) : mark.notion_url ? (
-              <IconButton label="Saved to Notion — open" tone="ok" onClick={() => window.open(mark.notion_url!, '_blank')}>
+              <IconButton label={t('Saved to Notion — open')} tone="ok" onClick={() => window.open(mark.notion_url!, '_blank')}>
                 <CloudCheck size={20} />
               </IconButton>
             ) : (
-              <IconButton label="Save to Notion" onClick={save} disabled={busy}>
+              <IconButton label={t('Save to Notion')} onClick={save} disabled={busy}>
                 <CloudUpload size={20} />
               </IconButton>
             ))}
           <IconButton
-            label={confirmDelete ? 'Confirm delete' : 'Delete'}
+            label={confirmDelete ? t('Confirm delete') : t('Delete')}
             tone={confirmDelete ? 'danger' : 'plain'}
             onClick={() => {
               if (confirmDelete) props.onDelete();
@@ -277,7 +277,7 @@ export function Thread(props: {
           >
             {confirmDelete ? <Check size={20} /> : <Trash2 size={20} />}
           </IconButton>
-          <IconButton label="Close" onClick={props.onClose}>
+          <IconButton label={t('Close')} onClick={props.onClose}>
             <X size={22} />
           </IconButton>
         </div>
@@ -292,7 +292,7 @@ export function Thread(props: {
                 <Answer text={m.text} visuals={m.visuals ?? []} streaming={false} />
               </div>
             ) : m.text === READ_NEXT ? (
-              <div className="my-3 flex justify-end" aria-label="Asked what to read next">
+              <div className="my-3 flex justify-end" aria-label={t('Asked what to read next')}>
                 <span className="grid size-9 place-items-center rounded-full bg-line/60 text-muted">
                   <Compass size={18} />
                 </span>
@@ -312,7 +312,7 @@ export function Thread(props: {
             {live.text ? (
               <Answer text={live.text} visuals={live.visuals} streaming />
             ) : (
-              <span className="dots" aria-label="Thinking">
+              <span className="dots" aria-label={t('Thinking')}>
                 <i />
                 <i />
                 <i />
@@ -321,8 +321,9 @@ export function Thread(props: {
           </div>
         )}
         {failed && (
-          <div className="my-3 flex justify-center text-red-500" aria-label="Something went wrong">
-            <TriangleAlert size={20} />
+          <div className="my-3 flex items-center justify-center gap-2 text-sm text-red-500" role="alert">
+            <TriangleAlert size={20} className="shrink-0" />
+            {t(failed === 'notion-reconnect' ? 'Notion is no longer connected. Connect it again in setup.' : 'Something went wrong')}
           </div>
         )}
       </SheetBody>
@@ -338,7 +339,7 @@ export function Thread(props: {
         >
           {!fresh && (
             <IconButton
-              label="What to read next"
+              label={t('What to read next')}
               disabled={!hasAnswer || busy}
               onClick={() => void send(READ_NEXT, 'next')}
               className="bg-line/50"
@@ -349,8 +350,8 @@ export function Thread(props: {
           <textarea
             rows={1}
             value={draft}
-            aria-label="Message"
-            placeholder={fresh ? 'Leave empty to explain selection' : undefined}
+            aria-label={t('Message')}
+            placeholder={fresh ? t('Leave empty to explain selection') : undefined}
             enterKeyHint="send"
             onChange={(e) => {
               setDraft(e.target.value);
@@ -368,7 +369,7 @@ export function Thread(props: {
           />
           <button
             type="submit"
-            aria-label={fresh && !draft.trim() ? 'Explain selection' : 'Send'}
+            aria-label={fresh && !draft.trim() ? t('Explain selection') : t('Send')}
             disabled={busy || thread === null || (!fresh && !draft.trim())}
             className={`grid size-11 shrink-0 place-items-center rounded-full transition-opacity disabled:opacity-25 ${fresh && !draft.trim() ? 'bg-drill text-white' : 'bg-ink text-surface'}`}
           >

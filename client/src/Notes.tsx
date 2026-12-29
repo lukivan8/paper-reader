@@ -1,6 +1,7 @@
 import { CircleCheck, CircleHelp, LoaderCircle, NotebookPen, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
+import { t } from './i18n';
 import { IconButton, SheetBody, SheetHeader } from './Sheet';
 
 /**
@@ -49,8 +50,8 @@ export function Notes(props: {
   useEffect(() => {
     if (text === stored.current) return;
     setSaved(false);
-    const t = setTimeout(() => void flush.current(), 700);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => void flush.current(), 700);
+    return () => clearTimeout(timer);
   }, [text]);
 
   // Closing the sheet or leaving the app must not lose the last few keystrokes.
@@ -91,10 +92,10 @@ export function Notes(props: {
             <NotebookPen size={21} />
           </span>
           <div className="flex-1" />
-          {!saved && <LoaderCircle size={16} className="mr-1 animate-spin text-muted" aria-label="Saving" />}
+          {!saved && <LoaderCircle size={16} className="mr-1 animate-spin text-muted" aria-label={t('Saving')} />}
           {unused.length > 0 && (
             <IconButton
-              label={showPrompts ? 'Hide questions' : 'Show questions'}
+              label={showPrompts ? t('Hide questions') : t('Show questions')}
               tone={showPrompts ? 'ok' : 'plain'}
               aria-expanded={showPrompts}
               onClick={() => setShowPrompts(!showPrompts)}
@@ -106,14 +107,14 @@ export function Notes(props: {
             type="button"
             role="switch"
             aria-checked={props.finished}
-            aria-label={props.finished ? 'Finished — tap to reopen' : 'Mark paper as finished'}
-            title={props.finished ? 'Finished — tap to reopen' : 'Mark paper as finished'}
+            aria-label={props.finished ? t('Finished — tap to reopen') : t('Mark paper as finished')}
+            title={props.finished ? t('Finished — tap to reopen') : t('Mark paper as finished')}
             onClick={props.onToggleFinished}
             className={`grid size-11 place-items-center rounded-full transition-colors ${props.finished ? 'bg-drill text-white' : 'bg-line/50 text-muted'}`}
           >
             <CircleCheck size={22} />
           </button>
-          <IconButton label="Close" onClick={props.onClose}>
+          <IconButton label={t('Close')} onClick={props.onClose}>
             <X size={22} />
           </IconButton>
         </div>
@@ -139,8 +140,8 @@ export function Notes(props: {
           <textarea
             ref={area}
             value={text}
-            aria-label="Notes"
-            placeholder="Start writing…"
+            aria-label={t('Notes')}
+            placeholder={t('Start writing…')}
             onChange={(e) => change(e.target.value)}
             onFocus={props.onFocus}
             className="min-h-40 w-full flex-1 rounded-2xl bg-line/30 px-4 py-3 font-serif text-[1.05rem] leading-relaxed placeholder:font-sans placeholder:text-muted/70"
