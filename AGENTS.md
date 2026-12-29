@@ -12,7 +12,13 @@ You are done when `npm run doctor` exits 0, their answers are saved, the papers 
 
 1. Clone into a folder that will stay (not a temp folder). macOS or Linux, Node.js 22.18+. If Node is missing or old, use the version manager they already have, and ask before installing one.
 2. `npm ci && npm run build`
-3. `npm start` as a background process that outlives your command. It listens on `http://localhost:8377`. If the port is taken, put `PORT=…` in `.env`.
+3. Start it so that it keeps running after your session ends. A background task of your own usually dies with you, so detach it, outside your sandbox if you have one:
+
+   ```sh
+   mkdir -p data && (nohup npm start > data/server.log 2>&1 < /dev/null &)
+   ```
+
+   It listens on `http://localhost:8377`. If the port is taken, put `PORT=…` in `.env`.
 4. Connect yourself as the one who explains. `curl -s localhost:8377/api/setup` lists the agents found on this computer:
 
    ```sh
