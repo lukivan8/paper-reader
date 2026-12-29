@@ -1,0 +1,274 @@
+@layer theme, base, paper, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'katex/dist/katex.min.css' layer(components);
+@source "../../node_modules/streamdown/dist/*.js";
+@source "../../node_modules/@streamdown/math/dist/*.js";
+
+@theme {
+  --color-ink: light-dark(#1c1b19, #ecebe6);
+  --color-muted: light-dark(#7b776d, #98958c);
+  --color-surface: light-dark(#faf8f3, #16161a);
+  --color-raised: light-dark(#ffffff, #212126);
+  --color-line: light-dark(#e4dfd3, #34343b);
+  --color-mark: #eab308;
+  --color-drill: #22c55e;
+  --font-sans: ui-sans-serif, system-ui, 'Noto Sans', sans-serif;
+  --font-serif: 'Noto Serif', 'Source Serif 4', Georgia, serif;
+}
+
+/* The paper stylesheet relies on browser defaults, so there is no global
+   preflight: only the handful of resets the app chrome needs. */
+@layer base {
+  :root {
+    color-scheme: light dark;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    border: 0 solid var(--color-line);
+  }
+  body {
+    margin: 0;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    overscroll-behavior-y: none;
+  }
+  button,
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+    background: none;
+    margin: 0;
+    padding: 0;
+  }
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  textarea {
+    resize: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-drill);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+}
+
+/* ---- paper ---- */
+.paper {
+  --background-color: var(--color-surface);
+  height: auto;
+  min-height: 100dvh;
+  font-size: 1.0625rem;
+  overflow-wrap: break-word;
+}
+.paper .ltx_page_content {
+  font-size: var(--paper-size, 1.0625rem);
+  /* arXiv fixes line height at 24px whatever the text size; make it scale so
+     the spacing stays at 1.5x across the whole size slider. */
+  --line-height-prose: 1.5;
+  margin: 0 auto;
+  padding: 4.5rem 1.25rem 3rem;
+  max-width: 46rem;
+}
+.paper .ltx_cite > .ltx_ref {
+  line-height: 1.4;
+}
+.paper img,
+.paper svg {
+  max-width: 100%;
+  height: auto;
+}
+.paper .ltx_table,
+.paper .ltx_equationgroup,
+.paper table.ltx_equation,
+.paper .ltx_tabular {
+  max-width: 100%;
+}
+/* Wide tables, equations and listings scroll inside their own box, so the
+   page itself never pans sideways. */
+.paper .ltx_table,
+.paper figure,
+.paper pre,
+.paper .ltx_listing,
+.paper .ltx_para:has(> table) {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.paper {
+  overflow-x: clip;
+}
+.paper .bib-actions svg {
+  display: block;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  max-width: none;
+  z-index: auto; /* the paper stylesheet pushes every svg behind its parent */
+  fill: none;
+  stroke: currentColor;
+}
+.paper .bib-actions {
+  grid-column: 2;
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0.2rem;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.paper .bib-actions > * {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-line) 70%, transparent);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.paper .bib-actions > [data-state='added'] {
+  background: color-mix(in srgb, var(--color-drill) 22%, transparent);
+  color: var(--color-drill);
+}
+.paper .bib-actions > [data-state='missing'] {
+  color: var(--color-muted);
+}
+/* arXiv justifies paragraphs, but an inline formula cannot wrap: when a long
+   one is pushed to the next line, the few words left behind get stretched
+   across the full width. Ragged-right avoids that at every screen size. */
+.paper .ltx_p,
+.paper .ltx_para {
+  text-align: start;
+}
+.paper[data-mode='focus'] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.paper ::selection {
+  background: color-mix(in srgb, var(--color-drill) 30%, transparent);
+}
+
+::highlight(mark-highlight) {
+  background-color: color-mix(in srgb, var(--color-mark) 38%, transparent);
+}
+::highlight(mark-drill) {
+  background-color: color-mix(in srgb, var(--color-drill) 32%, transparent);
+}
+::highlight(mark-active) {
+  background-color: color-mix(in srgb, var(--color-drill) 58%, transparent);
+}
+
+/* ---- bottom sheet (Base UI Drawer, non-modal, snap points) ---- */
+.sheet {
+  --sheet-gap: 2.75rem;
+  height: calc(100dvh - var(--sheet-gap));
+  max-height: calc(100dvh - var(--sheet-gap));
+  padding-bottom: max(0px, calc(var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px)));
+  transform: translateY(calc(var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px)));
+  transition:
+    transform 420ms cubic-bezier(0.32, 0.72, 0, 1),
+    padding-bottom 420ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+.sheet[data-swiping] {
+  transition-duration: 0s;
+  user-select: none;
+}
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  transform: translateY(100%);
+  padding-bottom: 0;
+}
+.sheet[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * 320ms);
+}
+
+/* ---- answer typography inside the sheet ---- */
+.answer {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.answer > div > :first-child {
+  margin-top: 0;
+}
+.answer p {
+  margin: 0 0 0.7em;
+}
+.answer ul,
+.answer ol {
+  margin: 0 0 0.7em;
+  padding-left: 1.2em;
+}
+.answer li {
+  margin: 0.2em 0;
+}
+.answer a {
+  color: light-dark(#15803d, #4ade80);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.answer :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.35em;
+  background: color-mix(in srgb, var(--color-line) 60%, transparent);
+  color: var(--color-ink);
+  font-size: 0.9em;
+}
+.answer .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.2em 0;
+}
+
+@keyframes dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.dots > i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--color-muted);
+  animation: dot 1.2s infinite;
+}
+.dots > i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.dots > i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+.shake {
+  animation: shake 0.35s;
+}
